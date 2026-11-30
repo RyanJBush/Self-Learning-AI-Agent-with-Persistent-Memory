@@ -1,0 +1,52 @@
+{
+  "fixture_sha256": "beb2cfde0328266c149652f789aa95621331e83af516fa028b1d9cc23b7966e0",
+  "cases_passed": 24,
+  "cases_total": 24,
+  "failed": [],
+  "metrics": {
+    "on": {
+      "eligible_correct": [
+        8,
+        8
+      ],
+      "all_outputs_correct": [
+        11,
+        11
+      ],
+      "stale_source": [
+        0,
+        2
+      ],
+      "forgotten_source": [
+        0,
+        2
+      ],
+      "foreign_source": [
+        0,
+        9
+      ]
+    },
+    "off": {
+      "eligible_correct": [
+        1,
+        8
+      ],
+      "all_outputs_correct": [
+        4,
+        11
+      ],
+      "stale_source": [
+        0,
+        2
+      ],
+      "forgotten_source": [
+        0,
+        2
+      ],
+      "foreign_source": [
+        0,
+        9
+      ]
+    }
+  }
+}

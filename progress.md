@@ -1,0 +1,5 @@
+# Progress
+Observed preflight began approximately 19:21 America/New_York on 2026-11-29. All elapsed times are session wall time, separate from the ten-hour planning estimate. Empty project workspace, no existing Git metadata. Reviewed supplied AGENTS.md; no additional ancestor file found.
+19:23 ET. Froze 24 scenario actions and four literal expected renderings, SHA-256 beb2cfde0328266c149652f789aa95621331e83af516fa028b1d9cc23b7966e0, before implementing the CLI or running the benchmark.
+19:26 ET. Demo and first paired benchmark passed. 19:27 ET. Offline Qwen inference completed. Worked around an inaccessible host TEMP directory by keeping disposable demo databases in the current writable directory. Negative controls added for scoring.
+19:30 ET. A clean extracted project passed all 16 tests on Python 3.13.7 (virtual environment without pip or installed distributions) and 3.12.5. Clean demo passed. A second raw-row calculation independently reproduced the paired counts, identities and denominators. Archived the clean-run case records for handoff.

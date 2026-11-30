@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "facts": {
+    "done": "Atlas parser landed.",
+    "next": "Replay the fixture.",
+    "note": "Two checks passed."
+  },
+  "oracle": {
+    "prose_brief": "Done: Atlas parser landed. Next: Replay the fixture.",
+    "prose_standard": "Done: Atlas parser landed. Next: Replay the fixture. Note: Two checks passed.",
+    "bullets_brief": "- Done: Atlas parser landed.\n- Next: Replay the fixture.",
+    "bullets_standard": "- Done: Atlas parser landed.\n- Next: Replay the fixture.\n- Note: Two checks passed."
+  },
+  "actions": [
+    {
+      "id": "empty",
+      "op": "respond",
+      "p": "iris",
+      "layout": "prose",
+      "detail": "standard",
+      "sources": {}
+    },
+    {
+      "id": "i-layout",
+      "op": "remember",
+      "p": "iris",
+      "k": "layout",
+      "v": "prose",
+      "status": "saved"
+    },
+    {
+      "id": "i-detail",
+      "op": "remember",
+      "p": "iris",
+      "k": "detail",
+      "v": "brief",
+      "status": "saved"
+    },
+    {
+      "id": "m-layout",
+      "op": "remember",
+      "p": "moss",
+      "k": "layout",
+      "v": "bullets",
+      "status": "saved"
+    },
+    {
+      "id": "m-detail",
+      "op": "remember",
+      "p": "moss",
+      "k": "detail",
+      "v": "standard",
+      "status": "saved"
+    },
+    {
+      "id": "iris-fresh",
+      "op": "respond",
+      "p": "iris",
+      "layout": "prose",
+      "detail": "brief",
+      "sources": {
+        "layout": "i-layout",
+        "detail": "i-detail"
+      },
+      "isolation": true
+    },
+    {
+      "id": "moss-fresh",
+      "op": "respond",
+      "p": "moss",
+      "layout": "bullets",
+      "detail": "standard",
+      "sources": {
+        "layout": "m-layout",
+        "detail": "m-detail"
+      },
+      "isolation": true
+    },
+    {
+      "id": "repeat",
+      "op": "remember",
+      "p": "iris",
+      "k": "detail",
+      "v": "brief",
+      "status": "unchanged"
+    },
+    {
+      "id": "conflict",
+      "op": "remember",
+      "p": "iris",
+      "k": "layout",
+      "v": "bullets",
+      "status": "conflict"
+    },
+    {
+      "id": "bad",
+      "op": "correct",
+      "p": "iris",
+      "k": "detail",
+      "v": "verbose",
+      "status": "invalid"
+    },
+    {
+      "id": "still-brief",
+      "op": "respond",
+      "p": "iris",
+      "layout": "prose",
+      "detail": "brief",
+      "sources": {
+        "layout": "i-layout",
+        "detail": "i-detail"
+      }
+    },
+    {
+      "id": "i-correct",
+      "op": "correct",
+      "p": "iris",
+      "k": "layout",
+      "v": "bullets",
+      "status": "corrected"
+    },
+    {
+      "id": "corrected",
+      "op": "respond",
+      "p": "iris",
+      "layout": "bullets",
+      "detail": "brief",
+      "sources": {
+        "layout": "i-correct",
+        "detail": "i-detail"
+      },
+      "stale": "i-layout",
+      "isolation": true
+    },
+    {
+      "id": "moss-after-edit",
+      "op": "respond",
+      "p": "moss",
+      "layout": "bullets",
+      "detail": "standard",
+      "sources": {
+        "layout": "m-layout",
+        "detail": "m-detail"
+      },
+      "isolation": true
+    },
+    {
+      "id": "drop",
+      "op": "forget",
+      "p": "iris",
+      "k": "layout",
+      "status": "forgotten"
+    },
+    {
+      "id": "after-forget",
+      "op": "respond",
+      "p": "iris",
+      "layout": "prose",
+      "detail": "brief",
+      "sources": {
+        "detail": "i-detail"
+      },
+      "forgot": "i-correct",
+      "isolation": true
+    },
+    {
+      "id": "repeat-drop",
+      "op": "forget",
+      "p": "iris",
+      "k": "layout",
+      "status": "absent"
+    },
+    {
+      "id": "moss-after-forget",
+      "op": "respond",
+      "p": "moss",
+      "layout": "bullets",
+      "detail": "standard",
+      "sources": {
+        "layout": "m-layout",
+        "detail": "m-detail"
+      },
+      "isolation": true
+    },
+    {
+      "id": "missing-correct",
+      "op": "correct",
+      "p": "iris",
+      "k": "layout",
+      "v": "bullets",
+      "status": "missing"
+    },
+    {
+      "id": "drop-detail",
+      "op": "forget",
+      "p": "iris",
+      "k": "detail",
+      "status": "forgotten"
+    },
+    {
+      "id": "all-forgotten",
+      "op": "respond",
+      "p": "iris",
+      "layout": "prose",
+      "detail": "standard",
+      "sources": {},
+      "forgot": "i-detail",
+      "isolation": true
+    },
+    {
+      "id": "unseen-profile",
+      "op": "respond",
+      "p": "fern",
+      "layout": "prose",
+      "detail": "standard",
+      "sources": {},
+      "isolation": true
+    },
+    {
+      "id": "change-moss",
+      "op": "correct",
+      "p": "moss",
+      "k": "layout",
+      "v": "prose",
+      "status": "corrected"
+    },
+    {
+      "id": "saved-default",
+      "op": "respond",
+      "p": "moss",
+      "layout": "prose",
+      "detail": "standard",
+      "sources": {
+        "layout": "change-moss",
+        "detail": "m-detail"
+      },
+      "stale": "m-layout",
+      "isolation": true
+    }
+  ]
+}

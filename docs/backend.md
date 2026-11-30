@@ -1,0 +1,17 @@
+# Backend decision
+
+The disposable probe hit an installation prerequisite before a Mem0 store could be created. On Windows, Python 3.13.7 and the 3.12 installation both reported `Package(s) not found: mem0ai`. The pip wheel cache listed no matching locally built wheel. A fresh temporary directory was used for `python -m pip install --target <temp> --retries 0 --timeout 4 mem0ai`. The available package source returned “No matching distribution found”. Importing `Memory` in that directory with a disposable MEM0_DIR and telemetry disabled raised ModuleNotFoundError. The check ended within its one-hour budget. This result concerns these runtimes and their available package source.
+
+The [official OSS overview](https://docs.mem0.ai/open-source/overview) lists OpenAI defaults for generation and embedding, local Qdrant, and a separate SQLite history database. Its [Ollama example](https://docs.mem0.ai/components/llms/models/ollama) still requires configuring the embedder separately. The [filter documentation](https://docs.mem0.ai/open-source/features/metadata-filtering) describes user_id plus metadata for scoped retrieval. Upstream [history tests](https://github.com/mem0ai/mem0/blob/main/tests/memory/test_storage.py) exercise a separate history API. For this project a passing probe would require local providers, exact profile/key filtering, tracing of network attempts, a post-restart correction and a post-delete history inspection. No Mem0 operation ran, so runtime scope enforcement, telemetry suppression, retained history and zero egress remain unverified.
+
+The implementation uses Python's sqlite3 module as its only preference store. No provider credentials, embedding model, package installation or service process is required. The separate optional inference demonstration consumes a formatted response without writing memory.
+
+## SwarmOS review
+
+Read the supplied repository's [memory.py](https://github.com/RyanJBush/Autonomous-Coding-Agent-with-MCP-and-Multi-Agent-Collaboration/blob/main/swarmos/memory.py) (blob 19c1df3fc269f5d4c85a9f5ebfa4f8aa814f1a63) and [test_memory.py](https://github.com/RyanJBush/Autonomous-Coding-Agent-with-MCP-and-Multi-Agent-Collaboration/blob/main/tests/test_memory.py) (blob a0b4914c74546714c09135016e8b33b9a990c3de). No upstream files or evaluation outputs were changed.
+
+Reviewed the existing SwarmOS checkout under the November 7 project in read-only fashion. In swarmos/memory.py, recall returns a source run ID and filters by project and task. tests/test_memory.py exercises memory across restart, isolation and a memory-off mode. swarmos/evaluation.py preserves baseline evidence. Here each revision has an opaque source ID, correction is an explicit operation, and the benchmark pairs the same response request with memory enabled and disabled. All new fixtures and evidence belong to Project 20.
+
+## Mem0 source checks
+
+The upstream Python [telemetry module](https://github.com/mem0ai/mem0/blob/main/mem0/memory/telemetry.py) (blob a8b8fbae9a87ebd17fa7f924bad779770bcf799a) reads MEM0_TELEMETRY at import, defaults to enabled and recognizes False as disabled. In the upstream [synchronous deletion method](https://github.com/mem0ai/mem0/blob/main/mem0/memory/main.py) (blob 07326f4546c20bb8dfa6a0762e0bcdd114f6b657), deletion removes the vector and passes its previous text to add_history in a DELETE event. These are source observations about upstream code. Runtime verification would require an installed SDK.

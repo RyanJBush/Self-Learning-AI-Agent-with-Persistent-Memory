@@ -1,0 +1,17 @@
+name: Offline acceptance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -v
+      - run: python demo.py
+      - run: python -m evaluation.run --out run-evidence
+      - run: python -m evaluation.score run-evidence/cases.jsonl --check run-evidence/summary.json
