@@ -3,6 +3,24 @@
 **Project 20 · Local Python CLI · SQLite**  
 Teach the assistant how a synthetic profile wants a project update formatted. A later Python process can explain which approved preferences produced its answer. Learning consists of storing an explicit preference revision. The project does not train model weights or infer preferences from conversation.
 
+## Use a project override
+
+Each key resolves independently. A project's approved revision wins, followed by its profile revision and then the built-in value. Project responses expose the winning scope in `trace.precedence` and its revision ID in `trace.sources`. Memory-off uses built-in values. An explicit `remember`, `correct` or `forget` command authorizes a write only in the named scope. Inspecting a project shows its own stored override. The same project name in a different profile has separate preferences.
+
+Run these commands against a fresh database. Each invocation starts a new process.
+
+```sh
+python -m prefagent --db project-demo.sqlite3 remember --profile iris --key layout --value bullets
+python -m prefagent --db project-demo.sqlite3 remember --profile iris --project atlas --key layout --value prose
+python -m prefagent --db project-demo.sqlite3 respond --profile iris --project atlas --done "Built." --next "Review." --note "Ready."
+python -m prefagent --db project-demo.sqlite3 correct --profile iris --project atlas --key layout --value bullets
+python -m prefagent --db project-demo.sqlite3 inspect --profile iris --project atlas --key layout
+python -m prefagent --db project-demo.sqlite3 forget --profile iris --project atlas --key layout
+python -m prefagent --db project-demo.sqlite3 respond --profile iris --project atlas --done "Built." --next "Review." --note "Ready."
+```
+
+The first response uses project prose. Correcting the override gives it a new revision, even when the new value matches the profile setting. After forget, the final response uses profile bullets and the original profile revision ID. The subprocess lifecycle test exercises this sequence plus a sibling project, another profile and memory-off mode. Run `python -m unittest discover -s tests -v`. The original frozen evaluation remains reproducible with the commands below.
+
 ## Run the walkthrough
 
 Extract the whole archive, open a terminal in the folder containing this README, and run the following commands. The required path uses only the Python standard library. The project was tested locally on Windows. Use a writable directory for the demo and tests.
@@ -52,7 +70,7 @@ Each profile is 1–32 lowercase ASCII characters, starts with a letter and may 
 | inspect | Return the current value and source ID, or an absent status and null record. |
 | respond | Return the rendered text and a trace containing mode and the source ID for each key. A null source means the default supplied that key. |
 
-Explicit mutation commands authorize changes. The composite primary key and serialized transaction enforce one active revision per profile/key even under competing saves. Domain or syntax errors exit 2, storage errors exit 1, and successful operations exit 0.
+Explicit mutation commands authorize changes. The composite primary keys and serialized writes enforce one active revision per scoped preference even under competing saves. Domain or syntax errors exit 2, storage errors exit 1, and successful operations exit 0.
 
 ## Observed paired evaluation
 
@@ -72,7 +90,7 @@ The frozen inputs and literal expected renderings are in `evaluation/scenarios.j
 
 ## Retention and isolation
 
-The sole authoritative store is one SQLite table with profile, key, current value and opaque revision ID. Correction replaces the row contents. Forget removes that row. Reads use read-only connections and responses do not persist facts or create a preference database. The CLI writes no application logs. The returned trace contains the mode, key names and source IDs. The rendered answer and explicit inspection output are operator-visible data.
+SQLite stores profile defaults in the existing preference table and approved project overrides in a second table keyed by profile, project and preference. Project commands create that table on first write. Correction replaces the row contents. Forget removes that row. Reads use read-only connections and responses do not persist facts or create a preference database. The CLI writes no application logs. The returned trace contains the mode, key names and source IDs. The rendered answer and explicit inspection output are operator-visible data.
 
 In an isolated deletion test, a fresh process found no record, the retrieved context had no entry for the key, and the response used a null source. Direct SQLite inspection found one empty application table, delete journal mode and no surviving journal or history file after close. The synthetic profile marker and both old revision IDs were absent from the sampled database bytes. Supported category words also occur in schema constraints and can legitimately appear in other profiles. A byte search for “brief” cannot establish that a specific profile preference remains. The app enables SQLite secure_delete for its writes. The test establishes logical deletion from active memory. Filesystem snapshots, backups, shell history, redirected output, the deliberately retained synthetic benchmark evidence and OS-level remnants fall outside forget.
 

@@ -13,6 +13,7 @@ def main():
     for name in ("remember", "inspect", "correct", "forget", "respond"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--profile", required=True, help="lowercase local profile")
+        cmd.add_argument("--project", help="optional project within this profile")
         if name == "respond":
             cmd.add_argument("--memory", choices=("on", "off"), default="on")
             for field in ("done", "next", "note"):
@@ -24,12 +25,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "respond":
-            result = respond(args.db, args.profile, args.memory, args.done, args.next, args.note)
+            result = respond(args.db, args.profile, args.memory, args.done, args.next, args.note, args.project)
         elif args.command == "inspect":
-            row = lookup(args.db, args.profile, (args.key,)).get(args.key)
+            row = lookup(args.db, args.profile, (args.key,), args.project).get(args.key)
             result = {"status": "active" if row else "absent", "record": row}
         else:
-            result = change(args.db, args.command, args.profile, args.key, getattr(args, "value", None))
+            result = change(args.db, args.command, args.profile, args.key, getattr(args, "value", None), args.project)
     except Rejected as exc:
         print(json.dumps({"status": str(exc)}))
         return 2
