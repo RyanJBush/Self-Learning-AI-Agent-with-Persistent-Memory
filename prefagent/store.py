@@ -8,17 +8,26 @@ from uuid import uuid4
 OPTIONS = {"layout": ("prose", "bullets"), "detail": ("standard", "brief")}
 DEFAULTS = {key: values[0] for key, values in OPTIONS.items()}
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS preference (
-    profile TEXT NOT NULL,
+def storage_scope(profile, project):
+    if project is None:
+        return "preference", ("profile",), (profile,)
+    return "project_preference", ("profile", "project"), (profile, project)
+
+
+def ensure_table(con, table, columns):
+    # Identifiers come only from storage_scope; all user values use bindings.
+    scope_fields = ", ".join(f"{name} TEXT NOT NULL" for name in columns)
+    con.execute(f"""
+CREATE TABLE IF NOT EXISTS {table} (
+    {scope_fields},
     key TEXT NOT NULL,
     value TEXT NOT NULL,
     source_id TEXT NOT NULL UNIQUE,
-    PRIMARY KEY (profile, key),
+    PRIMARY KEY ({", ".join(columns)}, key),
     CHECK ((key = 'layout' AND value IN ('prose', 'bullets'))
         OR (key = 'detail' AND value IN ('standard', 'brief')))
 )
-"""
+""")
 
 
 class Rejected(ValueError):
@@ -31,16 +40,17 @@ def database_path(db):
     return Path(db).resolve()
 
 
-def validate_scope(profile, keys):
-    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", profile):
+def validate_scope(profile, keys, project=None):
+    names = (profile,) if project is None else (profile, project)
+    if any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", name) for name in names):
         raise Rejected("invalid")
     if not keys or any(key not in OPTIONS for key in keys):
         raise Rejected("invalid")
 
 
-def lookup(db, profile, keys):
+def lookup(db, profile, keys, project=None, *, inherit=False):
     """Collect keys in one read snapshot, without creating a missing store."""
-    validate_scope(profile, keys)
+    validate_scope(profile, keys, project)
     path = database_path(db)
     if not path.exists():
         return {}
@@ -49,22 +59,28 @@ def lookup(db, profile, keys):
         con.execute("BEGIN")
         # A concurrent first write, or a rolled-back first correction, may leave
         # a valid empty database. Inspect the schema in the same snapshot.
-        if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='preference'").fetchone():
-            return {}
-        rows = con.execute(
-            f"SELECT key, value, source_id FROM preference WHERE profile=? AND key IN ({slots})",
-            (profile, *keys),
-        )
+        levels = [project]
+        if inherit and project is not None:
+            levels.insert(0, None)
         result = {}
-        for key, value, source in rows:
-            if value not in OPTIONS[key] or not re.fullmatch("[0-9a-f]{32}", source):
-                raise Rejected("invalid_store")
-            result[key] = {"value": value, "source_id": source}
+        for level in levels:
+            table, columns, params = storage_scope(profile, level)
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                continue
+            where = " AND ".join(f"{c}=?" for c in columns)
+            rows = con.execute(f"SELECT key,value,source_id FROM {table} WHERE {where} AND key IN ({slots})",
+                               (*params, *keys))
+            for key, value, source in rows:
+                if value not in OPTIONS[key] or not re.fullmatch("[0-9a-f]{32}", source):
+                    raise Rejected("invalid_store")
+                result[key] = {"value": value, "source_id": source}
+                if inherit:
+                    result[key]["scope"] = "profile" if level is None else "project"
         return result
 
 
-def change(db, op, profile, key, value=None):
-    validate_scope(profile, (key,))
+def change(db, op, profile, key, value=None, project=None):
+    validate_scope(profile, (key,), project)
     if op not in ("remember", "correct", "forget"):
         raise Rejected("invalid")
     if (op == "forget" and value is not None) or (op != "forget" and value not in OPTIONS[key]):
@@ -73,14 +89,17 @@ def change(db, op, profile, key, value=None):
         con.execute("PRAGMA secure_delete=ON")
         # Serialize the decision and write, including first-use schema creation.
         con.execute("BEGIN IMMEDIATE")
-        con.execute(SCHEMA)
-        where = (profile, key)
+        table, scope_columns, params = storage_scope(profile, project)
+        ensure_table(con, table, scope_columns)
+        columns = (*scope_columns, "key")
+        condition = " AND ".join(f"{c}=?" for c in columns)
+        where = (*params, key)
         old = con.execute(
-            "SELECT value, source_id FROM preference WHERE profile=? AND key=?", where
+            f"SELECT value, source_id FROM {table} WHERE {condition}", where
         ).fetchone()
         if op == "forget":
             if old:
-                con.execute("DELETE FROM preference WHERE profile=? AND key=?", where)
+                con.execute(f"DELETE FROM {table} WHERE {condition}", where)
             return {"status": "forgotten" if old else "absent"}
         if old and old[0] == value:
             return {"status": "unchanged", "source_id": old[1]}
@@ -90,9 +109,11 @@ def change(db, op, profile, key, value=None):
             raise Rejected("missing")
         source = uuid4().hex
         if old:
-            con.execute("UPDATE preference SET value=?, source_id=? WHERE profile=? AND key=?",
+            con.execute(f"UPDATE {table} SET value=?, source_id=? WHERE {condition}",
                         (value, source, *where))
         else:
-            con.execute("INSERT INTO preference(profile,key,value,source_id) VALUES (?,?,?,?)",
+            names = (*columns, "value", "source_id")
+            slots = ",".join("?" for _ in names)
+            con.execute(f"INSERT INTO {table}({','.join(names)}) VALUES ({slots})",
                         (*where, value, source))
         return {"status": "corrected" if old else "saved", "source_id": source}

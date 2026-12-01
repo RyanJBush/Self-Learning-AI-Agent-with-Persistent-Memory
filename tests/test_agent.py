@@ -25,6 +25,31 @@ class PreferencesTest(unittest.TestCase):
     def cli(self, op, profile="iris", **args):
         return invoke(self.db, op, profile, **args)
 
+    def test_project_precedence_across_cli_restarts(self):
+        # Make a legacy profile-only database before the first project write.
+        base = self.cli("remember", key="layout", value="bullets")["out"]["source_id"]
+        override = self.cli("remember", project="atlas", key="layout", value="prose")["out"]["source_id"]
+        def state(project, profile="iris", memory="on"):
+            return self.cli("respond", profile, project=project, memory=memory, **self.facts)["out"]["trace"]
+        self.assertEqual(state("atlas")["precedence"], {"layout": "project", "detail": "builtin"})
+        self.assertEqual(state("atlas")["sources"]["layout"], override)
+        answer = self.cli("respond", project="atlas", **self.facts)["out"]["text"]
+        self.assertFalse(answer.startswith("- "))
+        self.assertTrue(self.cli("respond", project="other", **self.facts)["out"]["text"].startswith("- "))
+        self.assertEqual(self.cli("remember", project="atlas", key="layout", value="bullets")["out"]["status"], "conflict")
+        corrected = self.cli("correct", project="atlas", key="layout", value="bullets")["out"]["source_id"]
+        self.assertNotEqual(corrected, override)
+        self.assertEqual(state("atlas")["sources"]["layout"], corrected)
+        self.assertEqual(state("atlas")["precedence"]["layout"], "project")
+        self.assertEqual(state("other")["sources"]["layout"], base)
+        self.assertEqual(state("atlas", "moss")["precedence"]["layout"], "builtin")
+        self.assertEqual(state("atlas", memory="off")["precedence"]["layout"], "builtin")
+        self.assertEqual(self.cli("forget", project="atlas", key="layout")["out"]["status"], "forgotten")
+        self.assertEqual(self.cli("inspect", project="atlas", key="layout")["out"]["status"], "absent")
+        self.assertEqual(state("atlas")["precedence"]["layout"], "profile")
+        self.assertEqual(state("atlas")["sources"]["layout"], base)
+        self.assertEqual(state("other")["sources"]["layout"], base)
+
     def test_empty_reads_create_no_store(self):
         self.assertEqual(self.cli("inspect", key="detail")["out"]["record"], None)
         self.assertEqual(self.cli("respond", **self.facts)["out"]["trace"]["sources"],
